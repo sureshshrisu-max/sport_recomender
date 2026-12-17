@@ -1,0 +1,30 @@
+# Progress
+
+## Current phase
+Phases 0–6 are incomplete. Provider ingestion, scoring, API, frontend, and validation have partial implementations, but the end-to-end loop is not complete.
+
+## Done
+- Added a FastAPI health route, PostgreSQL Compose service, backend image, CI workflow, and initial directories.
+- Added initial SQLAlchemy tables and an Alembic migration for the Phase 1 entities. This is a minimal starting schema, not a finished feedback or feature implementation.
+- The fresh SQLite migration test round-trips each table; the health endpoint runs locally outside Docker.
+- Added a Next.js/Tailwind discover/detail UI and basic component tests; typecheck, two frontend tests, and production build ran successfully. The UI uses a relative API proxy; onboarding and authentication remain missing.
+- Added feedback score snapshots and a correlation notebook; the notebook executed with an empty synthetic SQLite database and reported insufficient data for every feature.
+- Generated PostgreSQL migration SQL offline; this does not prove it applies to PostgreSQL.
+- Added and tested symmetric rivalry lookup; the curated list remains empty pending sources.
+- Added a callable scoring service that reads stored standings and completed results, persists feature values, and marks missing inputs unscored; tested only with synthetic records. Prior-season data and automatic invocation are not implemented.
+- Added initial transactional provider-response ingestion and raw response storage, tested only with synthetic responses. No scheduler or automatic refresh exists; existing scores block refresh to prevent stale rankings.
+- Added feedback and ranked/detail match endpoints plus score storage columns and migrations, tested with synthetic SQLite fixtures. It is unauthenticated and not suitable for exposure to untrusted users; rating-time feature snapshots are stored when complete score data is available.
+- Saved the supplied coolness v0 specification in `docs/coolness-v0.md`.
+- Added configurable untuned weights, a guessed promoted prior, an empty rivalry list, and a standalone scoring calculation with fixture tests. Twenty-six backend tests and Ruff pass locally. Added a minimal provider client tested with synthetic mocked responses and partial reason rendering that suppresses claims it cannot verify.
+
+## Next
+- Verify Compose and the migration/round-trip against a fresh PostgreSQL database, validate CI, and complete the phase checks.
+- Harden and verify the ingestion path with live provider data and a key. Add rate limiting, scheduling, cache retention, and safe score invalidation/recomputation. Do not put keys in chat or Git.
+- Complete the supplied `docs/coolness-v0.md`: reason generation, match storage and unscored persistence, ingestion integration, and remaining tests. Then complete API, onboarding, UI validation, and real-data analysis.
+
+## Known issues
+- Docker and Compose are unavailable; no PostgreSQL or Compose verification has been performed. CI has not been validated or run on GitHub.
+- Live provider verification, scheduled ingestion and scoring, previous-season priors, complete reasons, onboarding, authentication, real-data validation, and historical backtest do not exist yet. The UI loads, but its match request returned HTTP 500 locally without DATABASE_URL. The ranked match endpoints have only been tested with synthetic SQLite fixtures. The supplied specification still needs to be implemented and verified end to end.
+- Two third-party deprecation warnings appear in tests. External network access is restricted; the live provider API may not be reachable from this environment.
+
+See [TASKS.md](../TASKS.md) for the phase-by-phase remaining work.

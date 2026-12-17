@@ -1,0 +1,19 @@
+weights_version: v0
+weights:
+  stakes: 0.25
+  rivalry: 0.15
+  attacking: 0.15
+  closeness: 0.15
+  form: 0.10
+  quality: 0.10
+  underdog: 0.10
+goals_cap: 4.0
+reason_threshold: 0.6
+# Untuned guess, not a historical measurement.
+promoted_prior_ppg: 1.0
+total_games: 38
+zones:
+  title: 1
+  top4: 4
+  europe: 7
+  relegation: 17
