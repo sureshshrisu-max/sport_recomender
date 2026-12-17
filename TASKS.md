@@ -4,7 +4,7 @@
 
 **The project is not complete.** The repository contains an early backend skeleton, an initial database schema, and part of a standalone scoring engine. There is no usable end-to-end match discovery application yet. All nine implementation phases (0–8) still have unfinished work; no reliable percentage or completion date can be calculated from the current information.
 
-The most recent local checks reported **26 backend tests passed with 2 warnings**, **2 frontend tests passed**, a successful frontend build and typecheck, and the health endpoint returned `{"status":"ok"}` outside Docker. These results do not verify Docker, PostgreSQL, live data, or the full application.
+The most recent local checks reported **29 backend tests passed with 2 warnings**, **2 frontend tests passed**, a successful frontend build and typecheck, and the health endpoint returned `{"status":"ok"}` outside Docker. These results do not verify Docker, PostgreSQL, live data, or the full application.
 
 ## Phase 0 — Skeleton: started, verification outstanding
 
@@ -27,9 +27,11 @@ The most recent local checks reported **26 backend tests passed with 2 warnings*
 - [x] Add a basic provider interface and client for documented competition endpoints, tested with synthetic mocked responses.
 - [ ] Verify the client and refresh against real provider data; harden error handling, response validation, and refresh/rate-limit behavior.
 - [x] Add initial raw response storage and transactional ingestion, tested with synthetic fixtures.
-- [ ] Implement cache retention and reuse, rate limiting, score invalidation/recomputation, and an APScheduler refresh job.
+- [x] Add an opt-in hourly APScheduler job that invalidates old scores and recomputes within the same transaction; test rollback with synthetic data.
+- [ ] Verify the job with live data, and add cache retention/reuse, robust rate-limit handling, and distributed coordination before running multiple workers.
 - [ ] Add representative saved provider response fixtures once access and terms permit; current unit tests use explicitly synthetic mocked responses and no live calls.
-- [ ] Configure an API key securely and verify ingestion of real fixtures and standings into PostgreSQL. Provider API access may be restricted in this environment.
+- [x] Add a manually dispatched GitHub Actions ingestion check using an ephemeral PostgreSQL service and repository secret; locally parse its YAML.
+- [ ] Configure the repository secret and run the workflow on GitHub to verify real fixtures and standings. The workflow has not yet been run, and provider API access is restricted in this sandbox.
 - [ ] Verify current terms and access to prior-season data before relying on it; do not assume availability or reuse rights.
 
 ## Phase 3 — Coolness engine: partially implemented
@@ -42,8 +44,9 @@ The most recent local checks reported **26 backend tests passed with 2 warnings*
 - [ ] Complete why-watch text: initial top-two/threshold logic suppresses templates whose claims cannot yet be verified from individual team data.
 - [x] Add nullable columns for features, default flags, scores, sub-ratings, stake metadata, weights version, and snapshot reference.
 - [x] Add a callable scoring service that writes feature values or an unscored reason from stored fixture data; test it with synthetic SQLite records.
-- [ ] Automate scoring after ingestion and validate it against real data; redesign the row-per-team snapshot as a complete shared standings snapshot.
-- [ ] Complete scoring integration, previous-season priors, sourced rivalry data and remaining specification tests; the scoring service is not scheduled or run automatically.
+- [x] Connect scoring to the opt-in refresh job with atomic rollback tests.
+- [ ] Validate automatic scoring against real data and redesign the row-per-team snapshot as a complete shared standings snapshot.
+- [ ] Complete scoring integration, previous-season priors, sourced rivalry data and remaining specification tests; the scheduler has not been verified with a real provider.
 
 ## Phase 4 — API: started
 

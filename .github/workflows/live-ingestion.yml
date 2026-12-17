@@ -1,0 +1,62 @@
+name: live-ingestion-check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fanforge
+          POSTGRES_PASSWORD: fanforge
+          POSTGRES_DB: fanforge
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fanforge -d fanforge"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://fanforge:fanforge@localhost:5432/fanforge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r backend/requirements.txt
+      - name: Apply migrations
+        working-directory: backend
+        run: alembic upgrade head
+      - name: Fetch and store data once
+        working-directory: backend
+        env:
+          FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
+        run: |
+          if [ -z "$FOOTBALL_DATA_API_KEY" ]; then
+            echo "Configure the FOOTBALL_DATA_API_KEY repository secret before running this check."
+            exit 1
+          fi
+          python -m app.jobs --once
+      - name: Verify counts without printing data
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          from sqlalchemy import func, select
+          from sqlalchemy.orm import Session
+          from app.database import get_engine
+          from app.models import Match, StandingsSnapshot, Team
+
+          with Session(get_engine()) as session:
+              counts = {name: session.scalar(select(func.count()).select_from(model))
+                        for name, model in (("teams", Team), ("standings", StandingsSnapshot), ("matches", Match))}
+          for name, value in counts.items():
+              print(f"{name}: {value}")
+          if any(value == 0 for value in counts.values()):
+              raise SystemExit("Live ingestion check failed: at least one count is zero.")
+          PY
