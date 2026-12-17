@@ -1,0 +1,9 @@
+# Decisions
+
+- **Step 0:** Inspected and documented before implementation, as requested.
+- **Project scope:** Start with football and the Premier League; recommendations must be explainable and fixture/seed data clearly labeled.
+- **Phase 0:** Keep the frontend as a directory until its planned phase; implement only the FastAPI health route and PostgreSQL skeleton. The health route does not check database connectivity.
+- **Provider:** Not selected. Propose a provider with documented current limits and licensing, and obtain approval before Phase 2 implementation.
+- **Verification:** Report actual command results and explicitly note environmental blockers; do not claim unrun checks succeeded. Phase 0 is not complete without the requested Compose check.
+- **Phase 1 starting schema:** Use SQLAlchemy and Alembic; leave feature and feedback details for their specified phases instead of inventing the scoring model. The SQLite test is supplemental, not a substitute for PostgreSQL verification.
+- **Provider candidate, not approved:** football-data.org's [pricing](https://www.football-data.org/pricing) lists a free tier with 12 competitions, fixtures, delayed schedules/scores, tables, and 10 calls/minute; its [policies](https://docs.football-data.org/general/v4/policies.html) also document that rate limit. Its [terms](https://www.football-data.org/client/register), dated June 1, 2018, require visible attribution, restrict a key to one application, prohibit storing credentials in open-source repositories, and prohibit referencing obtained football data on the site/service after cancellation. Logo rights require separate consent. These are terms, not a grant of an open data license; retention and redistribution should be clarified with the provider. No provider has been implemented or selected yet.
