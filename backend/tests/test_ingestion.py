@@ -52,7 +52,7 @@ def test_ingestion_rolls_back_on_bad_standings():
     engine.dispose()
 
 
-def test_refresh_blocks_stale_existing_scores():
+def test_refresh_invalidates_old_scores():
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     with Session(engine) as session:
@@ -60,7 +60,8 @@ def test_refresh_blocks_stale_existing_scores():
         match = session.scalar(select(Match))
         session.add(MatchFeature(match_id=match.id, coolness=50))
         session.commit()
-        with pytest.raises(ValueError, match="existing scores"):
-            refresh_competition(session, SyntheticProvider(), "PL")
-        assert count(session, RawResponseCache) == 3
+        refresh_competition(session, SyntheticProvider(), "PL")
+        assert count(session, MatchFeature) == 0
+        assert session.scalar(select(Match)).unscored_reason == "Awaiting score after data refresh"
+        assert count(session, RawResponseCache) == 6
     engine.dispose()

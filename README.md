@@ -40,7 +40,7 @@ pytest -q
 ## Limitations
 
 - Compose and the CI workflow have not been validated. The frontend is an early local-only version; onboarding and authentication are missing.
-- No verified real match data or automated database-backed scoring exists yet; ranked-match routes have only been tested with fixtures.
+- No verified real match data or live-validated automated scoring exists yet; ranked-match routes have only been tested with fixtures.
 - football-data.org is the selected provider, but live access and applicable terms for planned uses remain to be verified.
 
 ## Database migration (initial, unverified on PostgreSQL)
@@ -53,7 +53,7 @@ The standalone calculations in `backend/app/coolness.py` use untuned rule-based 
 
 ## Provider client (work in progress)
 
-A minimal football-data.org client and a manual transactional ingestion function exist, but have not been verified against live data. Their tests use synthetic mocked responses, not real provider data. No scheduler, rate limiting, cache retention policy, or score recomputation is implemented; refreshing a competition with existing scores is blocked to avoid stale rankings. Set `FOOTBALL_DATA_API_KEY` locally when integration is implemented; never commit a real key. The provider requires visible attribution when its data is displayed: “Football data provided by the Football-Data.org API”. See [decisions](docs/DECISIONS.md) for terms and limitations.
+A minimal football-data.org client and a manual transactional ingestion function exist, but have not been verified against live data. Their tests use synthetic mocked responses, not real provider data. An opt-in scheduler refreshes and recomputes scores in one transaction, but it has only been tested with synthetic data. Cache retention, shared rate limiting, and distributed coordination are not implemented. Set `FOOTBALL_DATA_API_KEY` locally when integration is implemented; never commit a real key. The provider requires visible attribution when its data is displayed: “Football data provided by the Football-Data.org API”. See [decisions](docs/DECISIONS.md) for terms and limitations.
 
 ## Feedback API (local development only)
 
@@ -61,9 +61,9 @@ After configuring `DATABASE_URL` and applying migrations, `POST /feedback` accep
 
 ## Match API (work in progress)
 
-`GET /matches/upcoming` returns upcoming matches with complete stored score records, highest score first. `GET /matches/{id}` returns match details or indicates that a score is unavailable. These routes require `DATABASE_URL` and migrations; the callable scoring service is not automatically invoked and has not been verified against real data. They have been tested only with synthetic SQLite fixtures, not live provider data or PostgreSQL.
+`GET /matches/upcoming` returns upcoming matches with complete stored score records, highest score first. `GET /matches/{id}` returns match details or indicates that a score is unavailable. These routes require `DATABASE_URL` and migrations; the optional scheduler can invoke the scoring service, but neither has been verified against real data. They have been tested only with synthetic SQLite fixtures, not live provider data or PostgreSQL.
 
-The experimental scoring service reads a stored standings refresh and matching season response, and writes a score or an explicit missing-data reason. It is not automatically invoked. Previous-season PPG is not yet stored, so it leaves early-season matches unscored; the caller must pass the curated rivalry list, which is currently empty.
+The experimental scoring service reads a stored standings refresh and matching season response, and writes a score or an explicit missing-data reason. It may be invoked by the optional scheduler. Previous-season PPG is not yet stored, so it leaves early-season matches unscored; the caller must pass the curated rivalry list, which is currently empty.
 
 ## Feedback validation (work in progress)
 
@@ -80,3 +80,13 @@ npm run dev
 ```
 
 Open `http://localhost:3000`. The browser uses relative `/api` URLs; the Next server proxies to `BACKEND_INTERNAL_URL` (default `http://127.0.0.1:8000`). Set that variable to the backend address reachable from the Next server if running separately. Run `npm run typecheck`, `npm test`, and `npm run build` from `frontend/`. The detail-page rating form requires an existing user ID. There is no authentication or onboarding; do not expose the feedback endpoint to untrusted users. No real-data end-to-end flow has been verified.
+
+## Optional data refresh job (experimental)
+
+After migrating a database and installing backend requirements, set `DATABASE_URL` and `FOOTBALL_DATA_API_KEY` securely in the environment and run `python -m app.jobs` from `backend/`. Do not paste the key into chat or commit it. The job runs immediately and hourly thereafter, making three provider requests per refresh. Run **only one scheduler process**; no distributed lock or shared rate limiter exists. Transactions roll back on refresh or scoring errors, and incomplete matches remain unscored. Live provider access has not been verified; the current sandbox's network restrictions may prevent it even with a key. Raw response retention is not yet bounded.
+
+## Manual live ingestion check
+
+`.github/workflows/live-ingestion.yml` is a manually dispatched GitHub Actions workflow. It starts an ephemeral PostgreSQL service, applies migrations, runs `python -m app.jobs --once`, and checks that team, standings, and match counts are nonzero without printing provider payloads. Add `FOOTBALL_DATA_API_KEY` as a **repository Actions secret** in GitHub Settings; do not put the key in chat or a tracked file. The workflow must be committed and available on the repository's default branch before it can be dispatched manually.
+
+The workflow YAML has been parsed locally, but it has not been run on GitHub or verified with real data. A successful run demonstrates ingestion only; it does not prove scores are produced, validate the frontend, or establish data licensing. The ephemeral database is discarded when the job finishes.

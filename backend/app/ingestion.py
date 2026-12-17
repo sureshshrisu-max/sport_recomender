@@ -1,19 +1,19 @@
-"""Explicit refresh of documented competition resources; no scheduler yet."""
+"""Refresh documented competition resources and invalidate outdated scores."""
 
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Competition, Match, MatchFeature, RawResponseCache, StandingsSnapshot, Team
 from app.providers.football_data import FootballDataProvider
 
 
-def refresh_competition(session: Session, provider: FootballDataProvider, code: str) -> dict[str, int]:
+def refresh_competition(session: Session, provider: FootballDataProvider, code: str, *, commit: bool = True) -> dict[str, int]:
     """Fetch before writing; atomically store one refresh or roll it all back.
 
-    This does not rescore matches and must not be scheduled until rate limiting,
-    cache retention, and score invalidation have been designed.
+    Existing scores are removed in the same transaction to avoid stale rankings.
+    With commit=False the caller must commit or roll back, including rescoring.
     """
     teams_data = provider.get_teams(code)
     standings_data = provider.get_standings(code)
@@ -28,8 +28,9 @@ def refresh_competition(session: Session, provider: FootballDataProvider, code: 
         else:
             competition.name = competition_data["name"]
         session.flush()
-        if session.scalar(select(MatchFeature.id).join(Match, MatchFeature.match_id == Match.id).where(Match.competition_id == competition.id, MatchFeature.coolness.is_not(None)).limit(1)) is not None:
-            raise ValueError("Refresh blocked: existing scores need invalidation or recomputation")
+        match_ids = select(Match.id).where(Match.competition_id == competition.id)
+        session.execute(delete(MatchFeature).where(MatchFeature.match_id.in_(match_ids)))
+        session.execute(update(Match).where(Match.competition_id == competition.id, Match.provider_id.is_not(None)).values(status=None, unscored_reason="Awaiting updated fixture data"))
         teams = {}
         for item in teams_data["teams"]:
             team = session.scalar(select(Team).where(Team.provider_id == item["id"]))
@@ -58,11 +59,14 @@ def refresh_competition(session: Session, provider: FootballDataProvider, code: 
             match.home_team_id, match.away_team_id = teams[home["id"]].id, teams[away["id"]].id
             match.kickoff_at = datetime.fromisoformat(item["utcDate"].replace("Z", "+00:00"))
             match.status = item["status"]
+            match.unscored_reason = "Awaiting score after data refresh"
             score = (item.get("score") or {}).get("fullTime") or {}
             match.home_goals, match.away_goals = score.get("home"), score.get("away")
         for resource, payload in (("teams", teams_data), ("standings", standings_data), ("matches", matches_data)):
             session.add(RawResponseCache(competition_code=code, resource=resource, fetched_at=timestamp, payload=payload))
-        session.commit()
+        session.flush()
+        if commit:
+            session.commit()
     except Exception:
         session.rollback()
         raise
