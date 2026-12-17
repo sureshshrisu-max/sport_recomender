@@ -9,3 +9,6 @@ node_modules/
 .next/
 coverage/
 *.py[cod]
+
+*.tsbuildinfo
+/frontend/AGENTS.md

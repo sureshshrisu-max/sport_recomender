@@ -1,0 +1,4 @@
+@import "tailwindcss";
+:root { color-scheme: dark; }
+body { background: #0b100f; color: #eef3e9; font-family: Arial, Helvetica, sans-serif; }
+button:disabled { opacity: .5; }

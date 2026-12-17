@@ -1,0 +1,6 @@
+# No entries until classifications can be sourced. An absent entry scores 0.
+# Format (example structure only; add a source comment for each real entry):
+# - teams: [Team A, Team B]
+#   value: 1.0
+#   name: Derby name
+rivalries: []
