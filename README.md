@@ -49,7 +49,7 @@ Set `DATABASE_URL` in your shell to a SQLAlchemy PostgreSQL URL using the `postg
 
 ## Coolness (work in progress)
 
-The standalone calculations in `backend/app/coolness.py` use untuned rule-based weights, not machine learning. A callable scoring service can store results used by the API, but it is not automatic or backed by verified real match data yet. The promoted-team prior of 1.0 PPG is a guess, and the rivalry list is empty. Stakes ignore goal-difference tiebreaks and do not detect mathematically decided races beyond the documented gap condition. See [the specification](docs/coolness-v0.md).
+The standalone calculations in `backend/app/coolness.py` use untuned rule-based weights, not machine learning. A callable scoring service can store results used by the API, but it is not automatic or backed by verified real match data yet. The promoted-team prior of 1.0 PPG is a guess, and the rivalry list is empty. Stakes use an untuned `stake_reach` of 1.5 points per remaining game (3.0 gives the original spec behaviour), ignore goal-difference tiebreaks and do not detect mathematically decided races beyond the documented gap condition. See [the specification](docs/coolness-v0.md).
 
 ## Provider client (work in progress)
 
@@ -57,7 +57,7 @@ A minimal football-data.org client and a manual transactional ingestion function
 
 ## Feedback API (local development only)
 
-After configuring `DATABASE_URL` and applying migrations, `POST /feedback` accepts `match_id`, `user_id`, `watched`, and an optional integer `rating` from 1 to 5. A rating requires `watched: true`; the referenced user and match must already exist. The route currently has **no authentication**, trusts the supplied user ID, and must not be exposed to untrusted users. When a complete stored score is available, feedback saves a snapshot of its features, score, version, and default flags; otherwise the snapshot is null. No real-data end-to-end verification has been performed. Interactive OpenAPI documentation is available at `/docs`.
+After configuring `DATABASE_URL` and applying migrations, `POST /feedback` accepts `match_id`, `user_id`, `watched`, and an optional integer `rating` from 1 to 5. A rating requires `watched: true`; the referenced user and match must already exist, and a user can submit feedback for a match only once (a repeat returns 409). The route currently has **no authentication**, trusts the supplied user ID, and must not be exposed to untrusted users. When a complete stored score is available, feedback saves a snapshot of its features, score, version, and default flags; otherwise the snapshot is null. No real-data end-to-end verification has been performed. Interactive OpenAPI documentation is available at `/docs`.
 
 ## Match API (work in progress)
 
