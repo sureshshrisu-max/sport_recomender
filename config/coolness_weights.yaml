@@ -11,6 +11,9 @@ goals_cap: 4.0
 reason_threshold: 0.6
 # Untuned guess, not a historical measurement.
 promoted_prior_ppg: 1.0
+# Max points swing per remaining game that still counts as 'in contention'. 3.0 = mathematical maximum (v0 spec).
+# Untuned guess: 1.5 keeps early-season stakes from saturating.
+stake_reach: 1.5
 total_games: 38
 zones:
   title: 1

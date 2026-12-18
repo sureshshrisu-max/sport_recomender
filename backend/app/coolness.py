@@ -44,6 +44,8 @@ def team_stake(team: TeamStats, table: list[TeamStats], config: dict) -> tuple[f
     remaining = config["total_games"] - team.played
     if remaining <= 0:
         return 0.0, None, None
+    # Largest realistic points swing per remaining game against a rival; 3.0 is the mathematical maximum.
+    reach = config.get("stake_reach", 3.0) * remaining
     by_rank = {entry.rank: entry for entry in table}
     result = (0.0, None, None)
     for zone, cutoff in config["zones"].items():
@@ -53,8 +55,8 @@ def team_stake(team: TeamStats, table: list[TeamStats], config: dict) -> tuple[f
         gap = team.points - reference.points if team.rank <= cutoff else reference.points - team.points
         if gap < 0:
             raise MissingData("Standings ranks and points are inconsistent")
-        if gap <= 3 * remaining:
-            value = (1 - gap / (3 * remaining + 3)) * (0.5 + 0.5 * team.played / config["total_games"])
+        if gap <= reach:
+            value = (1 - gap / (reach + 3)) * (0.5 + 0.5 * team.played / config["total_games"])
             if value > result[0]:
                 result = (value, zone, gap)
     return result
@@ -103,6 +105,25 @@ def calculate(a: TeamStats, b: TeamStats, table: list[TeamStats], config: dict, 
     return {"features": features, "used_default": [name for name in FEATURES if defaults.get(name, False)], "stakes": {a.name: astake, b.name: bstake}, **score_features(features, config["weights"])}
 
 
+_ZONE_LABELS = {"title": "the title", "top4": "the top four", "europe": "a European place", "relegation": "the relegation zone"}
+
+
+def _stakes_reason(item: dict) -> str | None:
+    """Describe a team's position relative to a zone line; needs team, zone, gap and inside."""
+    team, zone, gap, inside = item.get("team"), item.get("zone"), item.get("gap"), item.get("inside")
+    if not team or zone is None or gap is None or inside is None:
+        return None
+    label = _ZONE_LABELS.get(zone, zone)
+    points = f"{gap} point{'s' if gap != 1 else ''}"
+    if gap == 0:
+        return f"{team} are level on points with the line for {label}, so this result matters."
+    if inside and zone == "title":
+        return f"{team} lead the title race by {points}, so this result matters."
+    if inside:
+        return f"{team} are {points} clear of falling out of {label}, so this result matters." if zone != "relegation" else f"{team} are {points} above the relegation zone, so this result matters."
+    return f"{team} are {points} off {label}, so this result matters."
+
+
 def why_watch(features: dict[str, float], weights: dict[str, float], threshold: float, *,
               team_stakes: list[dict] | None = None, rivalry_name: str | None = None,
               lower_team: str | None = None, higher_team: str | None = None) -> list[str]:
@@ -120,8 +141,9 @@ def why_watch(features: dict[str, float], weights: dict[str, float], threshold: 
             continue
         if name == "stakes" and team_stakes:
             best = max(team_stakes, key=lambda item: item["value"])
-            if best.get("team") and best.get("zone") is not None and best.get("gap") is not None:
-                reasons.append(f'{best["team"]} are {best["gap"]} points from {best["zone"]}, so this result matters.')
+            text = _stakes_reason(best)
+            if text:
+                reasons.append(text)
         elif name == "rivalry" and rivalry_name:
             # Only a major derby warrants the spec's "bigger fixtures" claim.
             if features[name] == 1.0:
