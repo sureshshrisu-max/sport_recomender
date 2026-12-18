@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.coolness import FEATURES
@@ -53,7 +54,11 @@ def create_feedback(payload: FeedbackCreate, session: Annotated[Session, Depends
                     "standings_snapshot_id": stored.standings_snapshot_id}
     feedback = MatchFeedback(**payload.model_dump(), score_snapshot=snapshot)
     session.add(feedback)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="Feedback already exists for this user and match")
     session.refresh(feedback)
     return FeedbackResponse(id=feedback.id, **payload.model_dump())
 
