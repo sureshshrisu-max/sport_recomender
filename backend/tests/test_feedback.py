@@ -73,3 +73,10 @@ def test_feedback_preserves_score_snapshot(client_and_engine):
         assert saved.score_snapshot["features"]["stakes"] == 0.8
         assert saved.score_snapshot["coolness"] == 74
         assert saved.score_snapshot["weights_version"] == "v0"
+
+
+def test_duplicate_feedback_is_rejected(client_and_engine):
+    client, _ = client_and_engine
+    body = {"match_id": 1, "user_id": 1, "watched": True, "rating": 4}
+    assert client.post("/feedback", json=body).status_code == 201
+    assert client.post("/feedback", json={**body, "rating": 2}).status_code == 409

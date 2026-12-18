@@ -100,7 +100,10 @@ class MatchFeature(Base):
 
 class MatchFeedback(Base):
     __tablename__ = "match_feedback"
-    __table_args__ = (CheckConstraint("rating IS NULL OR (rating >= 1 AND rating <= 5)", name="ck_feedback_rating"),)
+    __table_args__ = (
+        CheckConstraint("rating IS NULL OR (rating >= 1 AND rating <= 5)", name="ck_feedback_rating"),
+        UniqueConstraint("user_id", "match_id", name="uq_feedback_user_match"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     match_id: Mapped[int] = mapped_column(ForeignKey("matches.id"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))

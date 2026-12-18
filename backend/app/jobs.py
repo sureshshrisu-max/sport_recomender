@@ -13,9 +13,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_engine
 from app.ingestion import refresh_competition
+from app.coolness import MissingData
 from app.models import Competition, Match
 from app.providers.football_data import FootballDataOrg, FootballDataProvider
-from app.scoring_service import score_match
+from app.scoring_service import ScoringContext, score_match
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +31,11 @@ def refresh_and_score(session: Session, provider: FootballDataProvider, code: st
         cache = session.scalar(select(RawResponseCache).where(RawResponseCache.competition_code == code, RawResponseCache.resource == "standings").order_by(RawResponseCache.fetched_at.desc(), RawResponseCache.id.desc()).limit(1))
         competition = session.scalar(select(Competition).where(Competition.provider_id == cache.payload["competition"]["id"]))
         matches = session.scalars(select(Match).where(Match.competition_id == competition.id, Match.status.in_(("SCHEDULED", "TIMED")), Match.kickoff_at > datetime.now(timezone.utc))).all()
-        scored = sum(score_match(session, match.id, config, code, rivalries) for match in matches)
+        try:
+            context = ScoringContext(session, competition.id, code)
+        except MissingData:
+            context = None  # score_match records the reason for each match
+        scored = sum(score_match(session, match.id, config, code, rivalries, context=context) for match in matches)
         session.commit()
         return {**counts, "scored": scored, "unscored": len(matches) - scored}
     except Exception:

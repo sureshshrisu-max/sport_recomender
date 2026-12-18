@@ -68,19 +68,19 @@ if rank_T <= k:  gap = points_T - points[rank k+1]
 else:            gap = points[rank k] - points_T
 ```
 
-A zone counts only if `gap <= 3 * games_remaining_T`. Otherwise its stake is 0.
+A zone counts only if `gap <= reach_T`, where `reach_T = stake_reach * games_remaining_T`. Otherwise its stake is 0.
 
 ```
-zone_stake = (1 - gap / (3 * games_remaining_T + 3)) * (0.5 + 0.5 * played_T / total_games)
+zone_stake = (1 - gap / (reach_T + 3)) * (0.5 + 0.5 * played_T / total_games)
 team_stake = max(zone_stake over zones)
 stakes     = 0.6 * max(team_stake_A, team_stake_B) + 0.4 * min(team_stake_A, team_stake_B)
 ```
 
-The second factor makes late-season matches count more than early ones. If `games_remaining_T = 0`, the team's stake is 0.
+`stake_reach` is the largest points swing per remaining game that still counts as being in contention, set in config. The original v0 value of 3.0 is the mathematical maximum, which lets almost every team count for almost every zone early in the season. The config now uses 1.5, an untuned guess; setting 3.0 restores the original behaviour. The second factor makes late-season matches count more than early ones. If `games_remaining_T = 0`, the team's stake is 0.
 
 Known simplifications, to document in the README: goal difference tiebreaks are ignored, and the model does not check whether a zone is mathematically already decided beyond the gap condition.
 
-Worked check (fixture, not real): played 30, total 38, gap 3, games_remaining 8. Condition: 3 <= 24, so the zone counts. `zone_stake = (1 - 3/27) * (0.5 + 0.5 * 30/38) = about 0.795`.
+Worked check (fixture, not real; `stake_reach` 3.0, the original formula): played 30, total 38, gap 3, games_remaining 8. Condition: 3 <= 24, so the zone counts. `zone_stake = (1 - 3/27) * (0.5 + 0.5 * 30/38) = about 0.795`.
 
 ### 4.2 rivalry
 
@@ -194,7 +194,7 @@ Store feature values separately from the final score. This allows re-scoring old
 
 ```
 config/coolness_weights.yaml     # weights, weights_version, goals_cap, reason_threshold,
-                                 # promoted_prior_ppg, zones, total_games
+                                 # promoted_prior_ppg, stake_reach, zones, total_games
 config/rivalries.yaml            # hand-curated, each entry sourced in a comment
 ```
 

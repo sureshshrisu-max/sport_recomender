@@ -61,3 +61,54 @@ def test_missing_snapshot_is_not_scored():
         assert score_match(session, 1, config(), "PL", []) is False
         assert session.get(Match, 1).unscored_reason == "No standings snapshot"
     engine.dispose()
+
+
+def test_shared_context_gives_same_scores_with_far_fewer_queries():
+    from sqlalchemy import event
+
+    from app.scoring_service import ScoringContext
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    now = datetime.now(timezone.utc)
+    with Session(engine) as session:
+        session.add(Competition(id=1, name="Fixture league", provider_id=1))
+        session.add_all([Team(id=i, name=f"Fixture {i}", provider_id=i) for i in range(1, 21)])
+        session.flush()
+        for i in range(1, 21):
+            session.add(StandingsSnapshot(competition_id=1, team_id=i, captured_at=now, position=i, played=10, points=40 - i, goals_for=15 + i, goals_against=10))
+        ids = []
+        upcoming = []
+        for k in range(20):  # twenty upcoming matches; each team appears in several
+            home, away = (k % 10) + 1, (k % 10) + 11
+            upcoming.append(100 + k)
+            ids.append(100 + k)
+            session.add(Match(id=100 + k, provider_id=100 + k, competition_id=1, home_team_id=home, away_team_id=away, kickoff_at=now + timedelta(days=1 + k), status="SCHEDULED"))
+            for index in range(5):
+                for team in (home, away):
+                    mid = 1000 + k * 100 + index * 2 + (team - home)
+                    ids.append(mid)
+                    session.add(Match(id=mid, provider_id=mid, competition_id=1, home_team_id=team, away_team_id=(team % 20) + 1 if (team % 20) + 1 not in (home, away) else 20, kickoff_at=now - timedelta(days=index + 1), status="FINISHED", home_goals=2, away_goals=index % 3))
+        session.add(RawResponseCache(competition_code="PL", resource="matches", fetched_at=now, payload={"matches": [{"id": value} for value in ids]}))
+        session.commit()
+
+        counts = {"n": 0}
+
+        @event.listens_for(engine, "before_cursor_execute")
+        def count(*_):
+            counts["n"] += 1
+
+        def run(shared):
+            counts["n"] = 0
+            context = ScoringContext(session, 1, "PL") if shared else None
+            results = [score_match(session, m, config(), "PL", [], context=context) for m in upcoming]
+            session.commit()
+            scores = {f.match_id: f.coolness for f in session.scalars(select(MatchFeature))}
+            return results, scores, counts["n"]
+
+        slow_results, slow_scores, slow_queries = run(False)
+        fast_results, fast_scores, fast_queries = run(True)
+    assert all(slow_results) and slow_results == fast_results
+    assert fast_scores == slow_scores
+    assert fast_queries < slow_queries * 0.6, (fast_queries, slow_queries)
+    engine.dispose()
