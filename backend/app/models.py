@@ -64,6 +64,8 @@ class StandingsSnapshot(Base):
 class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
+    # SHA-256 of the bearer token; the token itself is never stored.
+    token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
 
 
 class UserClubRelation(Base):
