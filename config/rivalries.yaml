@@ -1,6 +1,6 @@
 # Curated by hand. Value 1.0 = major derby, 0.5 = notable rivalry; the split is a judgement call.
 # Absent pairs score 0. Names must match the data provider's team names exactly (ignoring case);
-# they have not yet been checked against a live response.
+# all of these were found in a live response on 2026-12-21.
 rivalries:
   # https://en.wikipedia.org/wiki/North_London_derby
   - teams: [Arsenal FC, Tottenham Hotspur FC]

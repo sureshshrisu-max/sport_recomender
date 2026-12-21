@@ -3,12 +3,11 @@
 What is left needs accounts, a key, or real users. Everything else from the earlier phase list is implemented;
 see [progress](docs/PROGRESS.md) for how each part was checked.
 
-## Needs a football-data.org key
+## Provider
 
-- [ ] Add `FOOTBALL_DATA_API_KEY` as a repository Actions secret and run the `live-ingestion-check` workflow.
-- [ ] Confirm the team names in `config/rivalries.yaml` match the provider's.
-- [ ] Confirm the free tier allows the previous-season standings request.
+- [x] Live ingestion, derby team names and previous-season access checked (2026-12-21).
 - [ ] Check the provider's current terms for the planned use and data retention.
+- [ ] Use the web pages against live data.
 
 ## Needs a hosting account
 

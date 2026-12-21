@@ -3,7 +3,8 @@
 ## Current state
 
 The loop works end to end on synthetic data: ingest, score, rank, follow clubs, see why a match moved up, rate it.
-It has not been run on live data and is not deployed.
+On 2026-12-21 the live check ingested 20 teams and 380 matches, scored all 221 upcoming ones, matched every derby name and was allowed the 2025 standings.
+It is not deployed.
 
 ## Built
 
@@ -18,7 +19,7 @@ It has not been run on live data and is not deployed.
 
 - Backend tests and Ruff, frontend typecheck, tests and production build: run locally.
 - PostgreSQL migration and full-loop test, and a Compose start-up check: run by CI. See the latest CI run for results.
-- Provider behaviour is tested only with synthetic responses.
+- Live provider: the manual `live-ingestion-check` workflow. Automated tests use synthetic responses.
 
 ## Remaining
 

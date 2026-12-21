@@ -3,7 +3,7 @@
 FanForge helps a newcomer pick a Premier League match worth watching. It ranks upcoming matches with a transparent,
 rule-based "coolness" score, says why in plain sentences, and moves matches involving clubs you follow up your own list.
 
-It is a working prototype. The weights are untuned guesses, it has not yet been run against live provider data,
+It is a working prototype. Live ingestion and scoring have been checked, but the weights are untuned guesses
 and it is not deployed.
 
 ## How it fits together
@@ -83,7 +83,7 @@ gets a guessed prior. If the provider refuses that request, those matches stay u
 
 ## Limitations
 
-- No live data has been fetched, so provider access, team names and the free tier's previous-season access are unverified.
+- The live check covers ingestion and scoring in a throwaway database. The web pages have not been used with live data.
 - Scores and boosts are untuned. There are no real ratings yet, so nothing is validated.
 - Accounts are a token kept in the browser: no login or recovery. There is no rate limiting, so do not expose it publicly as is.
 - Run only one jobs process; there is no distributed lock or shared rate limiter.
