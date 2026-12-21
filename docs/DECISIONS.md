@@ -23,3 +23,9 @@
 - **Stakes wording:** The stakes reason states whether the team is inside or outside the zone ("lead the title race by 3 points", "2 points above the relegation zone", "1 point off the top four"). With no known direction it makes no claim.
 - **One feedback per user and match:** Unique constraint (migration 0007, which keeps the latest row where duplicates exist); a repeat submission returns 409 rather than overwriting, since silent updates would change recorded ratings.
 - **Scoring context:** Load standings, the cached match response, teams, and recent form once per competition per refresh and share them across matches. `score_match` builds its own context when none is passed. On a synthetic 20-match fixture this cut queries from 181 to 85 with identical scores; not measured on real data.
+- **Accounts:** Anonymous bearer tokens, stored as SHA-256 hashes, so rating and following need no personal data. No password or recovery; rate limiting is required before public use.
+- **Personal ranking:** Universal coolness is never changed. A separate personal score adds an untuned boost per followed team, using only explicit choices; the reason is shown.
+- **Previous season:** Fetched only while a team has fewer than 5 games. A team absent from that table is treated as promoted. A refused request leaves those matches unscored rather than failing the refresh.
+- **Cache retention:** Keep the raw responses of the last 24 refreshes per competition. Standings snapshots are kept because features and feedback refer to them.
+- **Derbies:** Five pairs, each with a Wikipedia source. All are marked 1.0; that grading is a judgement, not a measurement.
+
