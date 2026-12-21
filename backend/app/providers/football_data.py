@@ -19,7 +19,7 @@ class _NoRedirects(HTTPRedirectHandler):
 
 class FootballDataProvider(Protocol):
     def get_fixtures(self, competition: str) -> dict[str, Any]: ...
-    def get_standings(self, competition: str) -> dict[str, Any]: ...
+    def get_standings(self, competition: str, season: int | None = None) -> dict[str, Any]: ...
     def get_teams(self, competition: str) -> dict[str, Any]: ...
 
 
@@ -31,11 +31,11 @@ class FootballDataOrg:
             raise ValueError("A football-data.org API key is required")
         self._api_key = api_key
 
-    def _get(self, competition: str, resource: str) -> dict[str, Any]:
+    def _get(self, competition: str, resource: str, query: str = "") -> dict[str, Any]:
         # Limit the path segment to competition codes or IDs, never arbitrary URLs.
         if not re.fullmatch(r"[A-Za-z0-9]+", competition):
             raise ValueError("Invalid competition code")
-        request = Request(f"{self.BASE_URL}/competitions/{competition}/{resource}", headers={"X-Auth-Token": self._api_key, "Accept": "application/json"})
+        request = Request(f"{self.BASE_URL}/competitions/{competition}/{resource}{query}", headers={"X-Auth-Token": self._api_key, "Accept": "application/json"})
         with build_opener(_NoRedirects()).open(request, timeout=15) as response:
             data = json.load(response)
         if not isinstance(data, dict):
@@ -46,8 +46,10 @@ class FootballDataOrg:
         # This resource includes completed and scheduled matches, not only fixtures.
         return self._get(competition, "matches")
 
-    def get_standings(self, competition: str) -> dict[str, Any]:
-        return self._get(competition, "standings")
+    def get_standings(self, competition: str, season: int | None = None) -> dict[str, Any]:
+        # season is the starting year, e.g. 2025 for 2025-26.
+        query = "" if season is None else f"?season={int(season)}"
+        return self._get(competition, "standings", query)
 
     def get_teams(self, competition: str) -> dict[str, Any]:
         return self._get(competition, "teams")

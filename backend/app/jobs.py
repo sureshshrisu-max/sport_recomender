@@ -4,13 +4,12 @@ import argparse
 import logging
 import os
 from datetime import datetime, timezone
-from pathlib import Path
 
-import yaml
 from apscheduler.schedulers.blocking import BlockingScheduler
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import load
 from app.database import get_engine
 from app.ingestion import refresh_competition
 from app.coolness import MissingData
@@ -50,11 +49,8 @@ def main(argv: list[str] | None = None) -> None:
     key = os.environ.get("FOOTBALL_DATA_API_KEY")
     if not key:
         raise RuntimeError("Set FOOTBALL_DATA_API_KEY in the environment")
-    config_dir = Path(os.environ.get("FANFORGE_CONFIG_DIR", str(Path(__file__).resolve().parents[2] / "config")))
-    with (config_dir / "coolness_weights.yaml").open() as stream:
-        config = yaml.safe_load(stream)
-    with (config_dir / "rivalries.yaml").open() as stream:
-        rivalries = yaml.safe_load(stream)["rivalries"]
+    config = load("coolness_weights.yaml")
+    rivalries = load("rivalries.yaml")["rivalries"]
     # One process only: max_instances prevents overlap within this scheduler,
     # but is not a distributed lock. The job makes three requests per refresh.
     provider = FootballDataOrg(key)
