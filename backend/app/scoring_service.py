@@ -2,7 +2,10 @@
 
 Only data from the latest standings refresh and its matching responses is used.
 Teams with fewer than 5 games need the previous season's table; without it they
-are left unscored.
+are left unscored. A team that has not played yet is scored from its prior:
+prior-season points per game (the promoted prior if it was not in the previous
+table), prior-season goals per game (the previous league average for promoted
+teams), and the neutral form default — all flagged in ``used_default``.
 """
 
 from dataclasses import replace
@@ -34,13 +37,24 @@ def _recent_points(session: Session, team_id: int, competition_id: int, count: i
     return result
 
 
-def _prior_ppg(payload: dict) -> dict[int, float]:
-    """Previous-season points per game by provider team id. A team absent from it was promoted."""
+def _prior_stats(payload: dict) -> tuple[dict[int, float], dict[int, float], float | None]:
+    """Previous-season (points per game, goals per game) by provider team id.
+
+    A team absent from the table was promoted. The third value is the league
+    average goals per game across that table, used as the goals fallback for
+    promoted teams that have not played yet (they have no top-flight prior).
+    """
     try:
         table = next(s["table"] for s in payload["standings"] if s["type"] == "TOTAL")
-        return {row["team"]["id"]: row["points"] / row["playedGames"] for row in table if row["playedGames"]}
+        ppg = {row["team"]["id"]: row["points"] / row["playedGames"] for row in table if row["playedGames"]}
+        goals = {
+            row["team"]["id"]: (row["goalsFor"] + row["goalsAgainst"]) / row["playedGames"]
+            for row in table
+            if row["playedGames"] and row["goalsFor"] is not None and row["goalsAgainst"] is not None
+        }
     except (KeyError, TypeError, StopIteration):
-        return {}
+        return {}, {}, None
+    return ppg, goals, (sum(goals.values()) / len(goals) if goals else None)
 
 
 class ScoringContext:
@@ -63,7 +77,7 @@ class ScoringContext:
         self.match_ids = {item["id"] for item in cached.payload["matches"] if isinstance(item, dict) and item.get("id") is not None}
         teams = {team.id: team for team in session.scalars(select(Team).where(Team.id.in_([row.team_id for row in self.rows])))}
         previous = session.scalar(select(RawResponseCache).where(RawResponseCache.competition_code == competition_code, RawResponseCache.resource == "previous_standings", RawResponseCache.fetched_at == latest))
-        prior_ppg = _prior_ppg(previous.payload) if previous is not None else {}
+        prior_ppg, prior_goals, league_prior_goals = _prior_stats(previous.payload) if previous is not None else ({}, {}, None)
         self.standings_error: MissingData | None = None
         self.stats: dict[int, TeamStats] = {}
         for row in self.rows:
@@ -74,8 +88,10 @@ class ScoringContext:
             if row.played < 5 and not prior_ppg:
                 self.standings_error = MissingData("Previous-season PPG is unavailable")
                 break
+            promoted = bool(prior_ppg) and team.provider_id not in prior_ppg
             self.stats[row.team_id] = TeamStats(team.name, row.position, row.played, row.points, row.goals_for, row.goals_against, None,
-                                              prior_ppg=prior_ppg.get(team.provider_id), promoted=bool(prior_ppg) and team.provider_id not in prior_ppg)
+                                              prior_ppg=prior_ppg.get(team.provider_id), promoted=promoted,
+                                              prior_goals_per_game=prior_goals.get(team.provider_id, league_prior_goals if promoted else None))
         self._recent: dict[int, int] = {}
 
     def recent_points(self, session: Session, team_id: int) -> int:

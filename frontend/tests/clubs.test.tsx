@@ -25,6 +25,19 @@ describe("Clubs", () => {
     expect(init.headers).toMatchObject({ Authorization: "Bearer t0ken" });
     expect(JSON.parse(init.body as string)).toEqual({ clubs: [{ team_id: 3, relation_type: "main" }] });
   });
+
+  it("shows the server's rate-limit message when sign-up is throttled", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === "/api/teams") return reply([{ id: 3, name: "Fixture Town" }]);
+      if (url === "/api/users") return reply({ detail: "Too many requests. Please try again later." }, 429);
+      return reply([]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Clubs />);
+    fireEvent.change(await screen.findByRole("combobox"), { target: { value: "main" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save clubs" }));
+    expect(await screen.findByText("Too many requests. Please try again later.")).toBeTruthy();
+  });
 });
 
 describe("personal ranking", () => {

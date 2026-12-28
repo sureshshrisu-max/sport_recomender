@@ -68,6 +68,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cp .env.example .env
+      - name: Validate base and production Compose wiring
+        run: |
+          docker compose config -q
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
       - run: docker compose up -d --build
       - name: Check backend and the frontend proxy
         run: |

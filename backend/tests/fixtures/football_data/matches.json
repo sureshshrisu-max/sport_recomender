@@ -1,0 +1,60 @@
+{
+  "competition": {
+    "id": 2021,
+    "name": "Fixture league"
+  },
+  "matches": [
+    {
+      "id": 9001,
+      "utcDate": "2030-08-15T12:00:00Z",
+      "status": "SCHEDULED",
+      "matchday": 1,
+      "homeTeam": {
+        "id": 101,
+        "name": "Fixture 01"
+      },
+      "awayTeam": {
+        "id": 120,
+        "name": "Fixture 20"
+      },
+      "score": {
+        "winner": null,
+        "duration": "REGULAR",
+        "fullTime": {
+          "home": null,
+          "away": null
+        },
+        "halfTime": {
+          "home": null,
+          "away": null
+        }
+      }
+    },
+    {
+      "id": 9002,
+      "utcDate": "2030-08-16T15:00:00Z",
+      "status": "SCHEDULED",
+      "matchday": 1,
+      "homeTeam": {
+        "id": 102,
+        "name": "Fixture 02"
+      },
+      "awayTeam": {
+        "id": 103,
+        "name": "Fixture 03"
+      },
+      "score": {
+        "winner": null,
+        "duration": "REGULAR",
+        "fullTime": {
+          "home": null,
+          "away": null
+        },
+        "halfTime": {
+          "home": null,
+          "away": null
+        }
+      }
+    }
+  ]
+}

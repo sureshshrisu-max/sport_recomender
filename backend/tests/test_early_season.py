@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from urllib.error import URLError
 
+import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
@@ -89,6 +90,45 @@ def test_both_team_claims_need_each_team_to_qualify():
     weak = TeamStats("C", 3, 10, 4, 4, 8, 1)
     assert calculate(strong, also, [strong, also, weak], config)["both"] == {"attacking", "form", "quality"}
     assert calculate(strong, weak, [strong, also, weak], config)["both"] == set()
+
+
+def test_saved_pre_season_fixtures_score_zero_played_teams_from_the_prior():
+    """Saved fixtures (all played=0) score via previous-season priors end to end."""
+    import json
+    from pathlib import Path
+
+    fixture_dir = Path(__file__).resolve().parent / "fixtures" / "football_data"
+
+    def payload(name):
+        return json.loads((fixture_dir / name).read_text(encoding="utf-8"))
+
+    class FixtureProvider:
+        seasons = []
+
+        def get_teams(self, code):
+            return payload("teams.json")
+
+        def get_standings(self, code, season=None):
+            self.seasons.append(season)
+            return payload("previous_standings.json" if season == 2029 else "standings.json")
+
+        def get_fixtures(self, code):
+            return payload("matches.json")
+
+    provider = FixtureProvider()
+    with refreshed(provider) as (session, result, feature, _match):
+        assert provider.seasons == [None, 2029]
+        assert result["scored"] == 2 and result["unscored"] == 0
+        match = session.scalar(select(Match).where(Match.provider_id == 9001))
+        assert match.unscored_reason is None
+        # Both teams in match 9001 (Fixture 01 vs promoted Fixture 20) rely on priors.
+        assert {"attacking", "form", "closeness", "quality"} <= set(feature.used_default)
+        previous_table = payload("previous_standings.json")["standings"][0]["table"]
+        league_average = sum((r["goalsFor"] + r["goalsAgainst"]) / r["playedGames"] for r in previous_table) / len(previous_table)
+        home_rate = next((r["goalsFor"] + r["goalsAgainst"]) / r["playedGames"] for r in previous_table if r["team"]["id"] == 101)
+        config = load("coolness_weights.yaml")
+        expected_attacking = min(1.0, (home_rate + league_average) / 2 / config["goals_cap"])
+        assert feature.attacking == pytest.approx(expected_attacking)
 
 
 def test_curated_rivalries_load_and_are_symmetric():

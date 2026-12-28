@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, ensureAccount, getToken } from "../../lib/api";
+import { api, ensureAccount, errorMessage, getToken } from "../../lib/api";
 
 type Team = { id: number; name: string };
 const RELATIONS = [
@@ -49,10 +49,10 @@ export default function Clubs() {
       await ensureAccount();
       const clubs = Object.entries(choices).flatMap(([id, relations]) => relations.map((relation_type) => ({ team_id: Number(id), relation_type })));
       const response = await api("/me/clubs", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clubs }) });
-      if (!response.ok) throw new Error();
+      if (!response.ok) throw new Error(await errorMessage(response, "Couldn’t save your clubs."));
       setMessage("Clubs saved.");
-    } catch {
-      setMessage("Couldn’t save your clubs.");
+    } catch (error) {
+      setMessage(error instanceof Error && error.message ? error.message : "Couldn’t save your clubs.");
     } finally {
       setBusy(false);
     }

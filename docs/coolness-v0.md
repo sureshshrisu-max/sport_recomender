@@ -152,6 +152,7 @@ Universal and personalized ratings are separate. v0 only produces the universal 
   where `ppg_prior` is the team's previous-season ppg. Source it from the provider's previous-season standings.
 - Promoted teams have no previous top-flight ppg. Use `promoted_prior_ppg` from config. Its starting value is a guess and must be labeled as one.
 - If `played_T = 0`, ppg comes entirely from the prior. For form, use the neutral value 0.5 and record that it was a default.
+- Goals per game is undefined at `played_T = 0`; the original text did not cover this. The implemented rule (2026-12-28 audit) is: use the team's previous-season goals-for-plus-against per game, or, for a promoted team with no top-flight prior, the previous season's league-average goals per game. Record it as a default. With neither available, do not score the match. This only changes the `played_T = 0` case; teams that have played use their current-season rate as before.
 - Any feature that used a default must set a `used_default` flag in the stored record so later analysis can exclude it.
 - If the data needed for a feature is missing and no documented default applies, do not score the match. Mark it unscored with a reason.
 
