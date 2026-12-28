@@ -102,9 +102,23 @@ def calculate(a: TeamStats, b: TeamStats, table: list[TeamStats], config: dict, 
         "underdog": abs(a.rank - b.rank) / (len(table) - 1) * lower_form,
     }
     defaults = {"closeness": ad or bd, "quality": ad or bd or any(default for _, default in all_ppgs), "form": afd or bfd, "underdog": lower_default}
-    return {"features": features, "used_default": [name for name in FEATURES if defaults.get(name, False)], "stakes": {a.name: astake, b.name: bstake}, **score_features(features, config["weights"])}
+    # Claims about "both teams" are only true if each team passes on its own.
+    threshold = config.get("reason_threshold", 0.6)
+    both = set()
+    if all((t.goals_for + t.goals_against) / t.played >= config["goals_cap"] * threshold for t in (a, b)):
+        both.add("attacking")
+    if not (afd or bfd) and min(af, bf) >= threshold:
+        both.add("form")
+    if not (ad or bd) and min(ap, bp) / maximum >= threshold:
+        both.add("quality")
+    return {"features": features, "both": both, "used_default": [name for name in FEATURES if defaults.get(name, False)], "stakes": {a.name: astake, b.name: bstake}, **score_features(features, config["weights"])}
 
 
+_BOTH_REASONS = {
+    "attacking": "Both sides have been involved in a lot of goals this season.",
+    "form": "Both teams have taken a good number of points from their last matches.",
+    "quality": "Both teams are among the stronger sides in the league this season.",
+}
 _ZONE_LABELS = {"title": "the title", "top4": "the top four", "europe": "a European place", "relegation": "the relegation zone"}
 
 
@@ -126,12 +140,12 @@ def _stakes_reason(item: dict) -> str | None:
 
 def why_watch(features: dict[str, float], weights: dict[str, float], threshold: float, *,
               team_stakes: list[dict] | None = None, rivalry_name: str | None = None,
-              lower_team: str | None = None, higher_team: str | None = None) -> list[str]:
+              lower_team: str | None = None, higher_team: str | None = None,
+              both: set[str] = frozenset()) -> list[str]:
     """Render only the top two contributions; omit claims not supported by the inputs.
 
     A combined average does not prove a statement about both individual teams, so
-    those templates are deliberately omitted until their individual claims can be
-    verified against stored data.
+    those templates render only for features listed in `both`.
     """
     score_features(features, weights)  # Validate feature and weight inputs consistently.
     ranked = sorted(FEATURES, key=lambda name: -weights[name] * features[name])[:2]
@@ -139,7 +153,9 @@ def why_watch(features: dict[str, float], weights: dict[str, float], threshold: 
     for name in ranked:
         if features[name] < threshold:
             continue
-        if name == "stakes" and team_stakes:
+        if name in _BOTH_REASONS and name in both:
+            reasons.append(_BOTH_REASONS[name])
+        elif name == "stakes" and team_stakes:
             best = max(team_stakes, key=lambda item: item["value"])
             text = _stakes_reason(best)
             if text:

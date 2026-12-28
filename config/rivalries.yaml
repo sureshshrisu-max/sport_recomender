@@ -1,6 +1,24 @@
-# No entries until classifications can be sourced. An absent entry scores 0.
-# Format (example structure only; add a source comment for each real entry):
-# - teams: [Team A, Team B]
-#   value: 1.0
-#   name: Derby name
-rivalries: []
+# Curated by hand. Value 1.0 = major derby, 0.5 = notable rivalry; the split is a judgement call.
+# Absent pairs score 0. Names must match the data provider's team names exactly (ignoring case);
+# all of these were found in a live response on 2026-12-21.
+rivalries:
+  # https://en.wikipedia.org/wiki/North_London_derby
+  - teams: [Arsenal FC, Tottenham Hotspur FC]
+    value: 1.0
+    name: North London derby
+  # https://en.wikipedia.org/wiki/Merseyside_derby
+  - teams: [Everton FC, Liverpool FC]
+    value: 1.0
+    name: Merseyside derby
+  # https://en.wikipedia.org/wiki/Manchester_derby
+  - teams: [Manchester City FC, Manchester United FC]
+    value: 1.0
+    name: Manchester derby
+  # https://en.wikipedia.org/wiki/Liverpool_F.C.%E2%80%93Manchester_United_F.C._rivalry
+  - teams: [Liverpool FC, Manchester United FC]
+    value: 1.0
+    name: North West derby
+  # https://en.wikipedia.org/wiki/Tyne%E2%80%93Wear_derby
+  - teams: [Newcastle United FC, Sunderland AFC]
+    value: 1.0
+    name: Tyne-Wear derby

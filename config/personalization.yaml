@@ -1,0 +1,9 @@
+# Ranking boost (points added to the universal coolness score) for a followed club.
+# Only clubs the user picked themselves count. All values are untuned guesses.
+boosts:
+  main: 30
+  secondary: 15
+  discovering: 10
+  admired: 10
+  storyline: 10
+  rival: 10

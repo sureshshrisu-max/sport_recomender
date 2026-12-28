@@ -60,3 +60,31 @@ jobs:
           if any(value == 0 for value in counts.values()):
               raise SystemExit("Live ingestion check failed: at least one count is zero.")
           PY
+      - name: Check derby names and previous-season access
+        working-directory: backend
+        env:
+          FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          from datetime import date
+          from sqlalchemy import func, select
+          from sqlalchemy.orm import Session
+          from app.config import load
+          from app.database import get_engine
+          from app.models import MatchFeature, Team
+          from app.providers.football_data import FootballDataOrg
+
+          with Session(get_engine()) as session:
+              known = {name.casefold() for name in session.scalars(select(Team.name))}
+              print("scored matches:", session.scalar(select(func.count()).select_from(MatchFeature)))
+          wanted = {team for entry in load("rivalries.yaml")["rivalries"] for team in entry["teams"]}
+          print("derby names not found:", sorted(t for t in wanted if t.casefold() not in known) or "none")
+          today = date.today()
+          season = today.year - (1 if today.month >= 7 else 2)
+          try:
+              data = FootballDataOrg(os.environ["FOOTBALL_DATA_API_KEY"]).get_standings("PL", season=season)
+              print("previous season", season, "available:", bool(data.get("standings")))
+          except Exception as exc:
+              print("previous season", season, "refused:", type(exc).__name__, getattr(exc, "code", ""))
+          PY

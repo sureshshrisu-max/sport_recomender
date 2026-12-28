@@ -1,7 +1,8 @@
 """Persist scores from database data; callers manage transaction boundaries.
 
-Only data in the latest standings refresh and its corresponding match response is
-used. Prior-season PPG is not yet ingested, so early-season teams are unscored.
+Only data from the latest standings refresh and its matching responses is used.
+Teams with fewer than 5 games need the previous season's table; without it they
+are left unscored.
 """
 
 from dataclasses import replace
@@ -33,6 +34,15 @@ def _recent_points(session: Session, team_id: int, competition_id: int, count: i
     return result
 
 
+def _prior_ppg(payload: dict) -> dict[int, float]:
+    """Previous-season points per game by provider team id. A team absent from it was promoted."""
+    try:
+        table = next(s["table"] for s in payload["standings"] if s["type"] == "TOTAL")
+        return {row["team"]["id"]: row["points"] / row["playedGames"] for row in table if row["playedGames"]}
+    except (KeyError, TypeError, StopIteration):
+        return {}
+
+
 class ScoringContext:
     """Per-refresh data shared by every match in one competition.
 
@@ -52,6 +62,8 @@ class ScoringContext:
             raise MissingData("Match response for standings snapshot is unavailable")
         self.match_ids = {item["id"] for item in cached.payload["matches"] if isinstance(item, dict) and item.get("id") is not None}
         teams = {team.id: team for team in session.scalars(select(Team).where(Team.id.in_([row.team_id for row in self.rows])))}
+        previous = session.scalar(select(RawResponseCache).where(RawResponseCache.competition_code == competition_code, RawResponseCache.resource == "previous_standings", RawResponseCache.fetched_at == latest))
+        prior_ppg = _prior_ppg(previous.payload) if previous is not None else {}
         self.standings_error: MissingData | None = None
         self.stats: dict[int, TeamStats] = {}
         for row in self.rows:
@@ -59,11 +71,11 @@ class ScoringContext:
             if team is None or any(value is None for value in (row.played, row.points, row.goals_for, row.goals_against)):
                 self.standings_error = MissingData("Standings data is incomplete")
                 break
-            # Previous-season PPG and promoted status are not stored yet.
-            if row.played < 5:
+            if row.played < 5 and not prior_ppg:
                 self.standings_error = MissingData("Previous-season PPG is unavailable")
                 break
-            self.stats[row.team_id] = TeamStats(team.name, row.position, row.played, row.points, row.goals_for, row.goals_against, None)
+            self.stats[row.team_id] = TeamStats(team.name, row.position, row.played, row.points, row.goals_for, row.goals_against, None,
+                                              prior_ppg=prior_ppg.get(team.provider_id), promoted=bool(prior_ppg) and team.provider_id not in prior_ppg)
         self._recent: dict[int, int] = {}
 
     def recent_points(self, session: Session, team_id: int) -> int:
@@ -114,7 +126,7 @@ def score_match(session: Session, match_id: int, config: dict, competition_code:
         team_stakes = [{"team": team.name, "value": result["stakes"][team.name][0], "zone": result["stakes"][team.name][1], "gap": result["stakes"][team.name][2],
                         "inside": None if result["stakes"][team.name][1] is None else team.rank <= config["zones"][result["stakes"][team.name][1]]} for team in (home, away)]
         lower, higher = (home, away) if home.rank > away.rank else (away, home)
-        feature.reasons = why_watch(result["features"], config["weights"], config["reason_threshold"], team_stakes=team_stakes, rivalry_name=rivalry_name, lower_team=lower.name, higher_team=higher.name)
+        feature.reasons = why_watch(result["features"], config["weights"], config["reason_threshold"], team_stakes=team_stakes, rivalry_name=rivalry_name, lower_team=lower.name, higher_team=higher.name, both=result["both"])
         feature.computed_at = datetime.now(timezone.utc)
         # Existing schema identifies one row from the common captured_at group.
         feature.standings_snapshot_id = context.rows[0].id

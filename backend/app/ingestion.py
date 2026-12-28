@@ -1,12 +1,49 @@
 """Refresh documented competition resources and invalidate outdated scores."""
 
+import logging
 from datetime import datetime, timezone
+from urllib.error import URLError
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Competition, Match, MatchFeature, RawResponseCache, StandingsSnapshot, Team
 from app.providers.football_data import FootballDataProvider
+
+logger = logging.getLogger(__name__)
+# Raw responses kept per competition (one set per refresh; hourly means about a day).
+CACHE_KEEP = 24
+
+
+def _total_table(standings_data: dict) -> list[dict]:
+    total = [s for s in standings_data["standings"] if s["type"] == "TOTAL"]
+    if len(total) != 1 or not total[0]["table"]:
+        raise ValueError("Expected one nonempty TOTAL standings table")
+    return total[0]["table"]
+
+
+def _previous_standings(provider: FootballDataProvider, code: str, standings_data: dict) -> dict | None:
+    """Fetch last season's table only while some team has played fewer than 5 games.
+
+    Optional: the free tier may not allow it, in which case early matches stay unscored.
+    """
+    try:
+        if all(row["playedGames"] >= 5 for row in _total_table(standings_data)):
+            return None
+        season = int(standings_data["season"]["startDate"][:4]) - 1
+        data = provider.get_standings(code, season=season)
+        _total_table(data)
+        return data
+    except (KeyError, TypeError, ValueError, URLError) as exc:
+        logger.warning("Previous-season standings unavailable: %s", type(exc).__name__)
+        return None
+
+
+def _prune_cache(session: Session, code: str) -> None:
+    kept = session.scalars(select(RawResponseCache.fetched_at).where(RawResponseCache.competition_code == code)
+                           .distinct().order_by(RawResponseCache.fetched_at.desc()).limit(CACHE_KEEP)).all()
+    if len(kept) == CACHE_KEEP:
+        session.execute(delete(RawResponseCache).where(RawResponseCache.competition_code == code, RawResponseCache.fetched_at < kept[-1]))
 
 
 def refresh_competition(session: Session, provider: FootballDataProvider, code: str, *, commit: bool = True) -> dict[str, int]:
@@ -18,6 +55,7 @@ def refresh_competition(session: Session, provider: FootballDataProvider, code: 
     teams_data = provider.get_teams(code)
     standings_data = provider.get_standings(code)
     matches_data = provider.get_fixtures(code)
+    previous_data = _previous_standings(provider, code, standings_data)
     timestamp = datetime.now(timezone.utc)
     try:
         competition_data = standings_data["competition"]
@@ -41,10 +79,8 @@ def refresh_competition(session: Session, provider: FootballDataProvider, code: 
             else:
                 team.name = item["name"]
             teams[item["id"]] = team
-        total = [s for s in standings_data["standings"] if s["type"] == "TOTAL"]
-        if len(total) != 1 or not total[0]["table"]:
-            raise ValueError("Expected one nonempty TOTAL standings table")
-        for row in total[0]["table"]:
+        table = _total_table(standings_data)
+        for row in table:
             session.add(StandingsSnapshot(competition_id=competition.id, team_id=teams[row["team"]["id"]].id, captured_at=timestamp, position=row["position"], played=row["playedGames"], points=row["points"], goals_for=row["goalsFor"], goals_against=row["goalsAgainst"]))
         for item in matches_data["matches"]:
             home, away = item.get("homeTeam"), item.get("awayTeam")
@@ -62,12 +98,15 @@ def refresh_competition(session: Session, provider: FootballDataProvider, code: 
             match.unscored_reason = "Awaiting score after data refresh"
             score = (item.get("score") or {}).get("fullTime") or {}
             match.home_goals, match.away_goals = score.get("home"), score.get("away")
-        for resource, payload in (("teams", teams_data), ("standings", standings_data), ("matches", matches_data)):
+        for resource, payload in (("teams", teams_data), ("standings", standings_data), ("matches", matches_data), ("previous_standings", previous_data)):
+            if payload is None:
+                continue
             session.add(RawResponseCache(competition_code=code, resource=resource, fetched_at=timestamp, payload=payload))
         session.flush()
+        _prune_cache(session, code)
         if commit:
             session.commit()
     except Exception:
         session.rollback()
         raise
-    return {"teams": len(teams), "standings": len(total[0]["table"]), "matches_received": len(matches_data["matches"])}
+    return {"teams": len(teams), "standings": len(table), "matches_received": len(matches_data["matches"])}
