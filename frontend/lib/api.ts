@@ -16,10 +16,16 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
   return response;
 }
 
+/** The server's own error message when it sends one (e.g. a 429 explanation). */
+export async function errorMessage(response: Response, fallback: string): Promise<string> {
+  const body = await response.json().catch(() => ({}));
+  return typeof body?.detail === "string" ? body.detail : fallback;
+}
+
 /** Create an anonymous account the first time it is needed. */
 export async function ensureAccount(): Promise<void> {
   if (getToken()) return;
   const response = await fetch("/api/users", { method: "POST" });
-  if (!response.ok) throw new Error("Couldn’t create an account.");
+  if (!response.ok) throw new Error(await errorMessage(response, "Couldn’t create an account."));
   window.localStorage.setItem(KEY, (await response.json()).token);
 }

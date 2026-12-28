@@ -1,0 +1,85 @@
+{
+  "count": 20,
+  "teams": [
+    {
+      "id": 101,
+      "name": "Fixture 01"
+    },
+    {
+      "id": 102,
+      "name": "Fixture 02"
+    },
+    {
+      "id": 103,
+      "name": "Fixture 03"
+    },
+    {
+      "id": 104,
+      "name": "Fixture 04"
+    },
+    {
+      "id": 105,
+      "name": "Fixture 05"
+    },
+    {
+      "id": 106,
+      "name": "Fixture 06"
+    },
+    {
+      "id": 107,
+      "name": "Fixture 07"
+    },
+    {
+      "id": 108,
+      "name": "Fixture 08"
+    },
+    {
+      "id": 109,
+      "name": "Fixture 09"
+    },
+    {
+      "id": 110,
+      "name": "Fixture 10"
+    },
+    {
+      "id": 111,
+      "name": "Fixture 11"
+    },
+    {
+      "id": 112,
+      "name": "Fixture 12"
+    },
+    {
+      "id": 113,
+      "name": "Fixture 13"
+    },
+    {
+      "id": 114,
+      "name": "Fixture 14"
+    },
+    {
+      "id": 115,
+      "name": "Fixture 15"
+    },
+    {
+      "id": 116,
+      "name": "Fixture 16"
+    },
+    {
+      "id": 117,
+      "name": "Fixture 17"
+    },
+    {
+      "id": 118,
+      "name": "Fixture 18"
+    },
+    {
+      "id": 119,
+      "name": "Fixture 19"
+    },
+    {
+      "id": 120,
+      "name": "Fixture 20"
+    }
+  ]
+}

@@ -8,7 +8,12 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Competition, Match, MatchFeature, RawResponseCache, StandingsSnapshot, Team
-from app.providers.football_data import FootballDataProvider
+from app.providers.football_data import (
+    FootballDataProvider,
+    validate_matches_response,
+    validate_standings_response,
+    validate_teams_response,
+)
 
 logger = logging.getLogger(__name__)
 # Raw responses kept per competition (one set per refresh; hourly means about a day).
@@ -32,6 +37,7 @@ def _previous_standings(provider: FootballDataProvider, code: str, standings_dat
             return None
         season = int(standings_data["season"]["startDate"][:4]) - 1
         data = provider.get_standings(code, season=season)
+        validate_standings_response(data)
         _total_table(data)
         return data
     except (KeyError, TypeError, ValueError, URLError) as exc:
@@ -56,6 +62,13 @@ def refresh_competition(session: Session, provider: FootballDataProvider, code: 
     standings_data = provider.get_standings(code)
     matches_data = provider.get_fixtures(code)
     previous_data = _previous_standings(provider, code, standings_data)
+    # Shape-check every payload (including ones from a fake/injected provider)
+    # before opening the write transaction, so bad data stores nothing.
+    validate_teams_response(teams_data)
+    validate_standings_response(standings_data)
+    validate_matches_response(matches_data)
+    if previous_data is not None:
+        validate_standings_response(previous_data)
     timestamp = datetime.now(timezone.utc)
     try:
         competition_data = standings_data["competition"]

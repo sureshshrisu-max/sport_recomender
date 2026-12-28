@@ -1,0 +1,34 @@
+# Production overrides, layered on docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# The public entry point is expected to be a reverse proxy on the host (see
+# docs/DEPLOYMENT.md), so the app ports bind to loopback only and are reachable
+# from outside solely through that proxy.
+services:
+  db:
+    restart: unless-stopped
+  backend:
+    restart: unless-stopped
+    ports: !override
+      - "127.0.0.1:8000:8000"
+    environment:
+      # The in-process limiter is per backend process: keep a single process
+      # (the image runs one uvicorn worker) for the limits to mean what the
+      # numbers say. Trust X-Forwarded-For only because a trusted proxy that
+      # overwrites the header sits immediately in front (see the guide).
+      FANFORGE_TRUST_PROXY: "true"
+      FANFORGE_USER_RATE_LIMIT: ${FANFORGE_USER_RATE_LIMIT:-20}
+      FANFORGE_FEEDBACK_RATE_LIMIT: ${FANFORGE_FEEDBACK_RATE_LIMIT:-60}
+    healthcheck:
+      # /health reports process liveness only; it does not check the database.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+  jobs:
+    restart: unless-stopped
+  frontend:
+    restart: unless-stopped
+    ports: !override
+      - "127.0.0.1:3000:3000"

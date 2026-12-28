@@ -79,13 +79,18 @@ that database up and then down to empty.
 See [the specification](docs/coolness-v0.md). Weights are in `config/coolness_weights.yaml`, follow boosts in
 `config/personalization.yaml`, and derbies (each with a source) in `config/rivalries.yaml`. While a team has played
 fewer than 5 games the job also reads the previous season's table; a team missing from it is treated as promoted and
-gets a guessed prior. If the provider refuses that request, those matches stay unscored with a reason.
+gets a guessed prior. A team that has not played yet is scored entirely from that prior (previous-season goals rate,
+or the previous league average for a promoted team), flagged in `used_default`. If the provider refuses that request,
+those matches stay unscored with a reason. For a production-shaped deployment (loopback ports, healthcheck, HTTPS
+proxy notes), see [the deployment guide](docs/DEPLOYMENT.md).
 
 ## Limitations
 
 - The live check covers ingestion and scoring in a throwaway database. The web pages have not been used with live data.
 - Scores and boosts are untuned. There are no real ratings yet, so nothing is validated.
-- Accounts are a token kept in the browser: no login or recovery. There is no rate limiting, so do not expose it publicly as is.
-- Run only one jobs process; there is no distributed lock or shared rate limiter.
+- Accounts are a token kept in the browser: no login or recovery. `POST /users` and `POST /feedback` are rate limited
+  per process (per IP and per account); do not scale the backend out without moving that limiting to a shared store or
+  the reverse proxy.
+- Run only one jobs process; there is no distributed lock.
 - Stakes ignore goal difference and do not detect mathematically decided races.
 - Football data must be shown with "Football data provided by the Football-Data.org API". See [decisions](docs/DECISIONS.md) for terms.

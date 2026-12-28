@@ -14,6 +14,11 @@ It is not deployed.
 - Anonymous token accounts, club relationships, personal ranking, one rating per account and match with a score snapshot.
 - Next.js pages: ranked matches, match detail with rating, and club selection.
 - Docker Compose with migrations, backend, frontend and an optional jobs service.
+- Per-process rate limiting on `POST /users` (by IP) and `POST /feedback` (by account), returning 429 with `Retry-After`.
+- Provider client with bounded retry on 429/5xx/transport errors and response-shape validation before anything is stored.
+- Matches involving a team that has not played yet are scored from the previous season (goals included), flagged as defaults.
+- Saved synthetic provider fixtures under `backend/tests/fixtures/football_data/`, used by provider, ingestion and scoring tests.
+- Production Compose override (`docker-compose.prod.yml`) and a deployment guide (`docs/DEPLOYMENT.md`); not yet run on a real host.
 
 ## How it was checked
 

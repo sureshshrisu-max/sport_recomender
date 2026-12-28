@@ -21,6 +21,10 @@ class TeamStats:
     last_points: int | None
     prior_ppg: float | None = None
     promoted: bool = False
+    # Goals scored plus conceded per game last season. Used only when the team
+    # has played no games this season (see goals_per_game); for a promoted team
+    # the scoring service passes the previous season's league average instead.
+    prior_goals_per_game: float | None = None
 
 
 def ppg(team: TeamStats, promoted_prior: float) -> tuple[float, bool]:
@@ -30,6 +34,22 @@ def ppg(team: TeamStats, promoted_prior: float) -> tuple[float, bool]:
     if prior is None:
         raise MissingData(f"Missing previous-season PPG for {team.name}")
     return (team.points + (5 - team.played) * prior) / 5, team.promoted or team.played == 0
+
+
+def goals_per_game(team: TeamStats) -> tuple[float, bool]:
+    """Goals involved in per game; played=0 falls back to the prior season.
+
+    Section 6 of the specification defines priors for points per game and the
+    neutral form default, but is silent on goals. Without this fallback a team
+    that has not played yet could never be scored, so its previous-season
+    goals rate is used and flagged as a default (the scoring service supplies
+    the league average for promoted teams, which have no top-flight prior).
+    """
+    if team.played > 0:
+        return (team.goals_for + team.goals_against) / team.played, False
+    if team.prior_goals_per_game is None:
+        raise MissingData(f"Goals per game unavailable for a team with no matches: {team.name}")
+    return team.prior_goals_per_game, True
 
 
 def form(team: TeamStats) -> tuple[float, bool]:
@@ -79,12 +99,12 @@ def score_features(features: dict[str, float], weights: dict[str, float]) -> dic
 def calculate(a: TeamStats, b: TeamStats, table: list[TeamStats], config: dict, rivalry: float = 0.0) -> dict:
     if len(table) < 2 or len({team.rank for team in table}) != len(table):
         raise MissingData("Standings are incomplete or contain duplicate ranks")
-    if not all(team.played > 0 for team in (a, b)):
-        raise MissingData("Goals per game unavailable for a team with no matches")
     ap, ad = ppg(a, config["promoted_prior_ppg"])
     bp, bd = ppg(b, config["promoted_prior_ppg"])
     af, afd = form(a)
     bf, bfd = form(b)
+    ag, agd = goals_per_game(a)
+    bg, bgd = goals_per_game(b)
     all_ppgs = [ppg(t, config["promoted_prior_ppg"]) for t in table]
     maximum = max(value for value, _ in all_ppgs)
     if maximum == 0:
@@ -95,17 +115,18 @@ def calculate(a: TeamStats, b: TeamStats, table: list[TeamStats], config: dict, 
     features = {
         "stakes": 0.6 * max(astake[0], bstake[0]) + 0.4 * min(astake[0], bstake[0]),
         "rivalry": rivalry,
-        "attacking": min(1.0, (a.goals_for / a.played + a.goals_against / a.played + b.goals_for / b.played + b.goals_against / b.played) / 2 / config["goals_cap"]),
+        "attacking": min(1.0, (ag + bg) / 2 / config["goals_cap"]),
         "closeness": 1 - abs(ap - bp) / 3,
         "form": (af + bf) / 2,
         "quality": (ap + bp) / 2 / maximum,
         "underdog": abs(a.rank - b.rank) / (len(table) - 1) * lower_form,
     }
-    defaults = {"closeness": ad or bd, "quality": ad or bd or any(default for _, default in all_ppgs), "form": afd or bfd, "underdog": lower_default}
-    # Claims about "both teams" are only true if each team passes on its own.
+    defaults = {"attacking": agd or bgd, "closeness": ad or bd, "quality": ad or bd or any(default for _, default in all_ppgs), "form": afd or bfd, "underdog": lower_default}
+    # Claims about "both teams" are only true if each team passes on its own,
+    # on current-season evidence (a prior-season fallback is not "this season").
     threshold = config.get("reason_threshold", 0.6)
     both = set()
-    if all((t.goals_for + t.goals_against) / t.played >= config["goals_cap"] * threshold for t in (a, b)):
+    if not (agd or bgd) and all(rate >= config["goals_cap"] * threshold for rate in (ag, bg)):
         both.add("attacking")
     if not (afd or bfd) and min(af, bf) >= threshold:
         both.add("form")

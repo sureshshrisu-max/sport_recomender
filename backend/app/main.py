@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field, model_validator
+from starlette.requests import Request
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
@@ -13,8 +14,24 @@ from app.coolness import FEATURES
 from app.database import get_session
 from app.models import Match, MatchFeature, MatchFeedback, RelationType, Team, User, UserClubRelation
 from app.personalization import personalize
+from app.rate_limit import FixedWindowRateLimiter, client_key, env_positive_int
 
 app = FastAPI(title="FanForge")
+
+# Per-process budgets (see app/rate_limit.py): sign-ups per client IP and
+# ratings per account, each per minute. Tune in .env before public use.
+signup_limiter = FixedWindowRateLimiter(env_positive_int("FANFORGE_USER_RATE_LIMIT", 20))
+feedback_limiter = FixedWindowRateLimiter(env_positive_int("FANFORGE_FEEDBACK_RATE_LIMIT", 60))
+
+
+def _limit_signup(request: Request) -> None:
+    signup_limiter.check(client_key(request))
+
+
+def _limit_feedback(user: Annotated[User, Depends(current_user)]) -> None:
+    feedback_limiter.check(f"user:{user.id}")
+
+
 _REQUIRED_SCORE_FIELDS = (*FEATURES, "coolness", "entertainment", "story", "weights_version", "used_default", "reasons", "computed_at")
 SessionDep = Annotated[Session, Depends(get_session)]
 
@@ -58,9 +75,9 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/users", status_code=201)
+@app.post("/users", status_code=201, dependencies=[Depends(_limit_signup)])
 def create_user(session: SessionDep) -> dict:
-    # The token is returned once. Put rate limiting in front of this before public use.
+    # The token is returned once, so sign-ups are rate limited per client IP.
     token = new_token()
     user = User(token_hash=hash_token(token))
     session.add(user)
@@ -95,7 +112,7 @@ def set_my_clubs(payload: ClubRelations, session: SessionDep, user: Annotated[Us
     return _clubs(session, user.id)
 
 
-@app.post("/feedback", response_model=FeedbackResponse, status_code=201)
+@app.post("/feedback", response_model=FeedbackResponse, status_code=201, dependencies=[Depends(_limit_feedback)])
 def create_feedback(payload: FeedbackCreate, session: SessionDep, user: Annotated[User, Depends(current_user)]):
     if session.get(Match, payload.match_id) is None:
         raise HTTPException(status_code=404, detail="Match not found")

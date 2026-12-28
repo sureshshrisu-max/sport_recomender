@@ -5,12 +5,12 @@ below: some code work, then things that need a hosting account or real users.
 
 ## Code
 
-- [ ] Rate limit `POST /users` and `POST /feedback`.
-- [ ] Handle provider rate limits (429) and temporary errors with a bounded retry, and validate response shapes.
-- [ ] Score matches where a team has not played yet, using the previous season as the specification says.
-- [ ] Audit the code and tests against sections 6, 7 and 10 of the [specification](docs/coolness-v0.md).
-- [ ] Add saved synthetic provider response fixtures.
-- [ ] Prepare deployment configuration and a short deployment guide.
+- [x] Rate limit `POST /users` and `POST /feedback`. (Per-minute, per-process; sign-ups by IP, feedback by account. See `docs/DEPLOYMENT.md` for the single-process caveat.)
+- [x] Handle provider rate limits (429) and temporary errors with a bounded retry, and validate response shapes.
+- [x] Score matches where a team has not played yet, using the previous season as the specification says. (Goals fallback documented in section 6 of the specification.)
+- [x] Audit the code and tests against sections 6, 7 and 10 of the [specification](docs/coolness-v0.md). See [the audit](docs/spec-audit.md).
+- [x] Add saved synthetic provider response fixtures. (`backend/tests/fixtures/football_data/`)
+- [x] Prepare deployment configuration and a short deployment guide. (`docker-compose.prod.yml`, [deployment guide](docs/DEPLOYMENT.md); not yet run on a real host.)
 
 ## Provider
 
