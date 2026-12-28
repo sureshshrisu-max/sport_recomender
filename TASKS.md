@@ -1,7 +1,16 @@
 # FanForge tasks
 
-What is left needs accounts, a key, or real users. Everything else from the earlier phase list is implemented;
-see [progress](docs/PROGRESS.md) for how each part was checked.
+The main loop is implemented; see [progress](docs/PROGRESS.md) for how each part was checked. What is left is
+below: some code work, then things that need a hosting account or real users.
+
+## Code
+
+- [ ] Rate limit `POST /users` and `POST /feedback`.
+- [ ] Handle provider rate limits (429) and temporary errors with a bounded retry, and validate response shapes.
+- [ ] Score matches where a team has not played yet, using the previous season as the specification says.
+- [ ] Audit the code and tests against sections 6, 7 and 10 of the [specification](docs/coolness-v0.md).
+- [ ] Add saved synthetic provider response fixtures.
+- [ ] Prepare deployment configuration and a short deployment guide.
 
 ## Provider
 
@@ -11,7 +20,7 @@ see [progress](docs/PROGRESS.md) for how each part was checked.
 
 ## Needs a hosting account
 
-- [ ] Choose a host and deploy. Add HTTPS and rate limiting (especially `POST /users`) first.
+- [ ] Choose a host and deploy. Add HTTPS and the rate limiting above first.
 - [ ] Add screenshots from the live app.
 
 ## Needs real ratings
